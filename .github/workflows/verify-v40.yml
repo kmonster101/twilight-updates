@@ -1,0 +1,32 @@
+name: Verify v40 package
+on:
+  push:
+    branches: [build-v40-fd25fe0]
+    paths: [delta40.txt]
+permissions:
+  contents: write
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'PY'
+          import struct,base64,zlib,hashlib,pathlib
+          src=pathlib.Path('packs/game_v38.pck').read_bytes()
+          assert hashlib.sha256(src).hexdigest()=='278d346c81ff973819464f715af49f8c4d1560ea83bcc15b6130e24ca78d45b1'
+          p=zlib.decompress(base64.b64decode(pathlib.Path('delta40.txt').read_bytes()))
+          i=0
+          out=bytearray()
+          while i<len(p):
+           a,b,c=struct.unpack_from('<III',p,i)
+           i+=12
+           out+=p[i:i+a]+src[b:b+c]
+           i+=a
+          assert hashlib.sha256(out).hexdigest()=='94d70b827b1ec30a09afac88ec4438094c138b2ad4b061990aee95da79a97aa5'
+          pathlib.Path('packs/game_v40.pck').write_bytes(out)
+          PY
+          git add packs/game_v40.pck
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Verify v40 package"
+          git push origin HEAD:refs/heads/build-v40-fd25fe0
