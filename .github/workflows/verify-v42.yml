@@ -1,0 +1,32 @@
+name: Verify v42 package
+on:
+  push:
+    branches: [build-v42-4683a3f]
+    paths: [delta42.txt]
+permissions:
+  contents: write
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'PY'
+          import struct,base64,zlib,hashlib,pathlib
+          src=pathlib.Path('packs/game_v41.pck').read_bytes()
+          assert hashlib.sha256(src).hexdigest()=='1af46849b5538246d7e0042cbd6846fb5ca14c4c9106f4edb6ccad18df8eb85a'
+          p=zlib.decompress(base64.b64decode(pathlib.Path('delta42.txt').read_bytes()))
+          i=0
+          out=bytearray()
+          while i<len(p):
+           a,b,c=struct.unpack_from('<III',p,i)
+           i+=12
+           out+=p[i:i+a]+src[b:b+c]
+           i+=a
+          assert hashlib.sha256(out).hexdigest()=='c6e460b08222e37426ec3d0ed999f1183931016909cdc0a387ee5903a98a7ad7'
+          pathlib.Path('packs/game_v42.pck').write_bytes(out)
+          PY
+          git add packs/game_v42.pck
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Verify v42 package"
+          git push origin HEAD:refs/heads/build-v42-4683a3f
