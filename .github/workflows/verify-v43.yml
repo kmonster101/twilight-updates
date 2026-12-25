@@ -1,0 +1,32 @@
+name: Verify v43 package
+on:
+  push:
+    branches: [build-v43-09087a1]
+    paths: [delta43.txt]
+permissions:
+  contents: write
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'PY'
+          import struct,base64,zlib,hashlib,pathlib
+          src=pathlib.Path('packs/game_v42.pck').read_bytes()
+          assert hashlib.sha256(src).hexdigest()=='c6e460b08222e37426ec3d0ed999f1183931016909cdc0a387ee5903a98a7ad7'
+          p=zlib.decompress(base64.b64decode(pathlib.Path('delta43.txt').read_bytes()))
+          i=0
+          out=bytearray()
+          while i<len(p):
+           a,b,c=struct.unpack_from('<III',p,i)
+           i+=12
+           out+=p[i:i+a]+src[b:b+c]
+           i+=a
+          assert hashlib.sha256(out).hexdigest()=='09a8da95b90e558fb55e1e16c1d1b309964f7e437c0971f9d4585ea9207a98dc'
+          pathlib.Path('packs/game_v43.pck').write_bytes(out)
+          PY
+          git add packs/game_v43.pck
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Verify v43 package"
+          git push origin HEAD:refs/heads/build-v43-09087a1
