@@ -1,0 +1,32 @@
+name: Verify v38 package
+on:
+  push:
+    branches: [build-v38-c537fc9]
+    paths: [delta38.txt]
+permissions:
+  contents: write
+jobs:
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python3 - <<'PY'
+          import struct,base64,zlib,hashlib,pathlib
+          src=pathlib.Path('packs/game_v37.pck').read_bytes()
+          assert hashlib.sha256(src).hexdigest()=='9366d260cede763a89efa437dad2bd3939a6d51d0a536250b798d7466c96d609'
+          p=zlib.decompress(base64.b64decode(pathlib.Path('delta38.txt').read_bytes()))
+          i=0
+          out=bytearray()
+          while i<len(p):
+           a,b,c=struct.unpack_from('<III',p,i)
+           i+=12
+           out+=p[i:i+a]+src[b:b+c]
+           i+=a
+          assert hashlib.sha256(out).hexdigest()=='278d346c81ff973819464f715af49f8c4d1560ea83bcc15b6130e24ca78d45b1'
+          pathlib.Path('packs/game_v38.pck').write_bytes(out)
+          PY
+          git add packs/game_v38.pck
+          git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Verify v38 package"
+          git push origin HEAD:refs/heads/build-v38-c537fc9
